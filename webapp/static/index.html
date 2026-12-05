@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>LungLens</title>
+  <meta name="description" content="Upload a frontal chest X-ray. A DenseNet-121 trained on NIH ChestX-ray14 scores 14 findings and draws a Grad-CAM heatmap for each.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="nav">
+    <div class="bar">
+      <a class="brand" href="#top" aria-label="LungLens home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8"/><path d="M12 11c-1.2-1.6-3.2-2-4.6-1C5.6 11.2 4 15 3.6 18.2c-.2 1.5.7 2.6 2 2.6 1.6 0 3.2-.6 4.4-1.8.9-.9 2-2 2-3.6"/><path d="M12 11c1.2-1.6 3.2-2 4.6-1 1.8 1.2 3.4 5 3.8 8.2.2 1.5-.7 2.6-2 2.6-1.6 0-3.2-.6-4.4-1.8-.9-.9-2-2-2-3.6"/></svg>
+        LungLens
+      </a>
+      <nav class="links" aria-label="Sections"><a href="#how">How it works</a><a href="#findings">Findings</a><a href="#performance">Performance</a><a href="#model">Model</a></nav>
+      <a class="btn primary sm" href="#analyze">Analyze an X-ray</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="bento">
+        <div class="card heroText c7">
+          <div><span class="eyebrow"><i></i>Research demo · NIH ChestX-ray14</span></div>
+          <h1>See what the model <em>sees</em> in a chest X-ray.</h1>
+          <p class="lede">Upload a frontal chest radiograph. A DenseNet-121 screens it for 14 thoracic findings and draws a Grad-CAM heatmap of the regions behind each prediction.</p>
+          <div class="cta"><a class="btn primary" href="#analyze">Analyze an X-ray</a><a class="btn" href="#how">How it works</a></div>
+          <p class="fine">Images are processed in memory and never stored. Not for clinical use.</p>
+        </div>
+        <div class="glass c5" id="glass">
+          <canvas id="glassCv" role="img" aria-label="A chest X-ray with a glass lens drifting over it; the lens follows the pointer"></canvas>
+          <div class="chip"><span><i class="dot"></i>14 findings, one heatmap each</span><span>Move to inspect</span></div>
+        </div>
+        <div class="card stat c4"><b>14</b><span>findings, scored per image</span></div>
+        <div class="card stat c4"><b>112,120</b><span>images in NIH ChestX-ray14</span></div>
+        <div class="card stat c4"><b>30,805</b><span>patients, split with no overlap</span></div>
+      </div>
+    </section>
+
+    <section class="block" id="analyze">
+      <p class="kicker">Analyzer</p>
+      <h2>Try it on a chest <em>X-ray.</em></h2>
+      <p class="sub">Drop in a frontal radiograph, or paste one with Ctrl+V. Pick any finding to see where its heatmap points.</p>
+      <div class="bento">
+        <div class="card viewer c7">
+          <div class="stage" id="stage">
+            <canvas id="base" width="640" height="640" role="img" aria-label="Uploaded chest X-ray, cropped as the model sees it"></canvas>
+            <canvas id="heat" width="640" height="640" aria-hidden="true"></canvas>
+            <label class="drop" id="dropMsg" for="file">
+              <div>
+                <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></div>
+                <b>Drop a chest X-ray here</b><span>Frontal PA or AP view</span>
+                <small>PNG, JPEG, BMP, TIFF or WebP · up to 25 MB</small>
+              </div>
+            </label>
+            <div class="busy" id="busy" hidden><span><i class="spin"></i>Analyzing</span></div>
+            <div class="cap" id="cap" hidden></div>
+          </div>
+          <div class="controls">
+            <label class="btn primary sm" for="file">Upload X-ray</label>
+            <input class="sr" id="file" type="file" accept="image/*,.tif,.tiff">
+            <button class="btn sm" id="download" type="button" disabled>Download</button>
+            <label class="switch"><input id="heatOn" type="checkbox" checked><span class="track"></span>Heatmap</label>
+          </div>
+          <div class="range"><label for="op">Overlay</label><input id="op" type="range" min="0" max="100" value="70"><output id="opv" for="op">70%</output></div>
+          <div class="ramp" aria-hidden="true"><span>Low</span><i></i><span>High attention</span></div>
+          <p class="err" id="err" role="status" aria-live="polite"></p>
+        </div>
+        <div class="card panel c5" aria-live="polite">
+          <div class="mode">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 6v4.5M10 13.6v.1"/></svg>
+            <span>Research use only. Scores come from the trained model but are uncalibrated, and heatmaps show where it looked, not confirmed pathology.</span>
+          </div>
+          <p class="sum" id="sum"></p>
+          <p class="sum-sub" id="sumSub"></p>
+          <ul class="rows" id="rows"></ul>
+          <div class="legend"><span><i></i>Per-finding threshold</span><span>Scores are not probabilities</span></div>
+          <div class="meta" id="meta"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="how">
+      <p class="kicker">How it works</p>
+      <h2>From radiograph to explanation in <em>three</em> steps.</h2>
+      <p class="sub">Every image goes through the same preprocessing the model saw during validation, so the scores match the numbers it was evaluated on.</p>
+      <div class="bento">
+        <div class="card step c4"><div class="n">1</div><h3>Upload</h3><p>Drop in a frontal (PA or AP) chest X-ray. It is converted to greyscale, resized and centre-cropped to <span class="js-size">320</span> px.</p></div>
+        <div class="card step c4"><div class="n">2</div><h3>Score 14 findings</h3><p>A DenseNet-121 outputs an independent score for each finding. Each score is compared with its own threshold, tuned on held-out validation data.</p></div>
+        <div class="card step c4"><div class="n">3</div><h3>Explain with Grad-CAM</h3><p>For any finding, Grad-CAM traces the score back to the final feature map and highlights the regions that pushed it up.</p></div>
+      </div>
+    </section>
+
+    <section class="block" id="findings">
+      <p class="kicker">What it looks for</p>
+      <h2>The 14 <em>findings.</em></h2>
+      <p class="sub">Labels were mined from radiology reports by NLP. One image can carry several findings at once, and 54% of images carry none.</p>
+      <div class="fgrid" id="grid"></div>
+      <p class="note">Bars show how many ChestX-ray14 images carry each label, from the original NIH release. Rare findings such as hernia are much harder to learn.</p>
+    </section>
+
+    <section class="block" id="performance">
+      <p class="kicker">Performance</p>
+      <h2>How well it separates each <em>finding.</em></h2>
+      <div class="bento" style="margin-top:30px">
+        <div class="card c5 perfText">
+          <div class="means">
+            <div><b id="meanAuroc">–</b><span>mean AUROC</span></div>
+            <div><b id="meanAuprc">–</b><span>mean AUPRC</span></div>
+          </div>
+          <p>AUROC is the chance that the model scores a random positive image above a random negative one. 0.5 is guessing.</p>
+          <p>AUPRC is harsher on rare findings, because its baseline is the finding's prevalence. Pneumonia is present in about 1% of images.</p>
+          <p style="margin:0">Published DenseNet-121 baselines on this dataset typically land between 0.80 and 0.84 mean AUROC.</p>
+        </div>
+        <div class="card c7">
+          <span class="pend" id="pend">Loading evaluation results…</span>
+          <div class="well chart"><svg id="chart" viewBox="0 0 560 440" role="img" aria-label="AUROC per finding against the published baseline range"></svg></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="model">
+      <p class="kicker">Under the hood</p>
+      <h2>Model <em>card.</em></h2>
+      <p class="sub">What was trained, how it was evaluated, and where it should not be trusted.</p>
+      <div class="bento">
+        <div class="card c6">
+          <h3 style="margin-bottom:10px">Specification</h3>
+          <dl>
+            <dt>Architecture</dt><dd id="specArch">DenseNet-121</dd>
+            <dt>Initialisation</dt><dd>ImageNet pre-trained</dd>
+            <dt>Input</dt><dd><span class="js-size">320</span> × <span class="js-size">320</span> greyscale, replicated to 3 channels</dd>
+            <dt>Loss</dt><dd>Binary cross-entropy, class weights capped at 20×</dd>
+            <dt>Data split</dt><dd>Patient-disjoint train and validation; official NIH test list held out</dd>
+            <dt>Checkpoint</dt><dd id="specEpoch">Best validation mean AUROC</dd>
+            <dt>Thresholds</dt><dd>Per finding, F1-optimal on validation</dd>
+            <dt>Explanation</dt><dd>Grad-CAM on the final dense block</dd>
+          </dl>
+        </div>
+        <div class="card c6">
+          <h3 style="margin-bottom:18px">Limitations</h3>
+          <ul class="lim">
+            <li><b>Research and education only.</b> This is not a medical device and must not inform any clinical decision.</li>
+            <li><b>Noisy labels.</b> NLP-mined labels are roughly 90% accurate, which caps every metric shown.</li>
+            <li><b>Scores are not probabilities.</b> Class weighting inflates them, so read each against its own threshold.</li>
+            <li><b>Heatmaps show attention, not lesions.</b> Grad-CAM is coarse (one cell is about 32 px) and can highlight tubes, text markers or the AP/PA projection.</li>
+            <li><b>One hospital, frontal views.</b> Trained on NIH Clinical Center images. Lateral views, children and other scanners are out of distribution.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="in"><span>LungLens · DenseNet-121 on NIH ChestX-ray14</span><span>Research demo. Not a diagnostic device.</span></div></footer>
+</div>
+
+<script src="/static/glass.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
